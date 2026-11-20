@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 @WebFilter(urlPatterns = "/api/*")
 public class CorsFilter implements Filter {
     private final Set<String> origins = Arrays.stream(System.getenv()
-            .getOrDefault("CORS_ORIGINS", "http://localhost:4200").split(","))
+            .getOrDefault("CORS_ORIGINS", "http://localhost:4200,https://localhost:4200").split(","))
             .map(String::trim).filter(s -> !s.isEmpty()).collect(Collectors.toUnmodifiableSet());
 
     @Override public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
@@ -29,7 +29,7 @@ public class CorsFilter implements Filter {
         if (origin != null && origins.contains(origin)) {
             response.setHeader("Access-Control-Allow-Origin", origin);
             response.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-            response.setHeader("Access-Control-Allow-Headers", "Content-Type,X-Admin-Key");
+            response.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization,X-Admin-Key");
         }
         if ("OPTIONS".equals(request.getMethod())) {
             if (origin != null && !origins.contains(origin)) {
