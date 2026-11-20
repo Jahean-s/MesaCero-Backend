@@ -1,0 +1,110 @@
+{
+  "info": {
+    "name": "Mesa Cero API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Colección de pruebas para los Servlets de Mesa Cero (HikariCP + Encriptación + DAOs)."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/mesacero-api/api" },
+    { "key": "adminKey", "value": "mi_llave_admin_super_secreta_2026" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "2. Catálogo Público",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/catalogo"
+      }
+    },
+    {
+      "name": "3. Estado de Mesas",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/estado-mesas"
+      }
+    },
+    {
+      "name": "4. Registro de Usuario",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Ana Prueba\",\n  \"correo\": \"ana@mesacero.mx\",\n  \"telefono\": \"9511234567\",\n  \"password\": \"secreto123\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/register"
+      }
+    },
+    {
+      "name": "5. Login de Usuario",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"identificador\": \"ana@mesacero.mx\",\n  \"password\": \"secreto123\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "6. Perfil Actual (Bearer Token)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/auth/me"
+      }
+    },
+    {
+      "name": "7. Admin - Listar Mesas",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "X-Admin-Key", "value": "{{adminKey}}" }],
+        "url": "{{baseUrl}}/admin/mesas"
+      }
+    },
+    {
+      "name": "8. Admin - Crear Mesa",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Admin-Key", "value": "{{adminKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"zona_id\": 1,\n  \"numero\": 10,\n  \"capacidad\": 4,\n  \"estado_manual\": \"activa\"\n}"
+        },
+        "url": "{{baseUrl}}/admin/mesas"
+      }
+    },
+    {
+      "name": "9. Admin - Listar Productos",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "X-Admin-Key", "value": "{{adminKey}}" }],
+        "url": "{{baseUrl}}/admin/productos"
+      }
+    },
+    {
+      "name": "10. Reserva Pública",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mesaId\": 1,\n  \"personas\": 2,\n  \"nombreContacto\": \"Carlos Pérez\",\n  \"telefonoContacto\": \"9510001122\",\n  \"inicio\": \"2026-12-15T20:00:00-06:00\",\n  \"fin\": \"2026-12-15T22:00:00-06:00\"\n}"
+        },
+        "url": "{{baseUrl}}/reservas"
+      }
+    }
+  ]
+}
