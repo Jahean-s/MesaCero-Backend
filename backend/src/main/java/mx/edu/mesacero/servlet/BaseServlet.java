@@ -41,11 +41,16 @@ public abstract class BaseServlet extends HttpServlet {
     }
 
     protected <T> T readModel(HttpServletRequest req, Class<T> clazz) throws IOException, Api.BadRequest {
-        JsonNode body = Api.body(req);
+        return readModel(Api.body(req), clazz);
+    }
+
+    protected <T> T readModel(JsonNode body, Class<T> clazz) throws Api.BadRequest {
         try {
             return Api.JSON.treeToValue(body, clazz);
         } catch (Exception ex) {
-            throw new Api.BadRequest(400, "Campos inválidos en el cuerpo JSON: " + ex.getMessage());
+            // El detalle de Jackson (clases, líneas) solo va al log del servidor.
+            java.util.logging.Logger.getLogger(BaseServlet.class.getName()).log(java.util.logging.Level.FINE, "JSON inválido", ex);
+            throw new Api.BadRequest(400, "Campos inválidos en el cuerpo JSON (revisa tipos y nombres)");
         }
     }
 

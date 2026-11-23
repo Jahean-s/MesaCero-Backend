@@ -23,11 +23,20 @@ public final class TokenService {
 
     private TokenService() {}
 
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(TokenService.class.getName());
+    private static boolean secretoDeEntorno;
+
+    /** Fuerza la inicialización al arrancar para que el aviso salga en el log de inicio. */
+    public static void init() { LOG.fine("TokenService listo; secreto de entorno=" + secretoDeEntorno); }
+
     private static byte[] initSecret() {
         String env = System.getenv("API_TOKEN_SECRET");
         if (env != null && env.length() >= 32) {
+            secretoDeEntorno = true;
             return env.getBytes(StandardCharsets.UTF_8);
         }
+        LOG.severe("API_TOKEN_SECRET no está definido o tiene menos de 32 caracteres: se usa un secreto aleatorio "
+                + "en memoria. Los tokens dejarán de valer al reiniciar Tomcat. Define una llave de 32+ caracteres.");
         byte[] random = new byte[32];
         new SecureRandom().nextBytes(random);
         return random;

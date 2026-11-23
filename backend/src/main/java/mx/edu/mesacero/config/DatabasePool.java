@@ -19,6 +19,8 @@ public final class DatabasePool {
         }
         HikariConfig c = new HikariConfig();
         c.setPoolName("MesaCeroPool");
+        // Sin esto, con el driver dentro del WAR Tomcat puede responder "No suitable driver".
+        c.setDriverClassName("org.postgresql.Driver");
         c.setJdbcUrl(System.getenv().getOrDefault("DB_URL", "jdbc:postgresql://localhost:5432/mesa_cero"));
         c.setUsername(System.getenv().getOrDefault("DB_USER", "postgres"));
         c.setPassword(secret);

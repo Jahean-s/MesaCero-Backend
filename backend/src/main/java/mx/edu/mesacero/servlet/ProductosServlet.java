@@ -35,6 +35,7 @@ public final class ProductosServlet extends BaseServlet {
             if (p.categoria_id == null || p.nombre == null || p.nombre.isBlank() || p.precio == null) {
                 throw new Api.BadRequest(400, "Requiere categoria_id, nombre y precio");
             }
+            Api.dinero(p.precio, "precio");
             Producto creado = dao.crear(p);
             res.setHeader("Location", req.getRequestURI() + "/" + creado.id);
             Api.send(res, 201, creado);
@@ -44,7 +45,9 @@ public final class ProductosServlet extends BaseServlet {
     @Override protected void doPut(HttpServletRequest req, HttpServletResponse res) throws IOException {
         try {
             long id = requiredId(req);
-            Producto actualizado = dao.actualizar(id, readModel(req, Producto.class));
+            Producto cambios = readModel(req, Producto.class);
+            Api.dinero(cambios.precio, "precio");
+            Producto actualizado = dao.actualizar(id, cambios);
             if (actualizado == null) Api.error(res, 404, "Producto no encontrado");
             else Api.send(res, 200, actualizado);
         } catch (Exception ex) { handleError(res, ex); }

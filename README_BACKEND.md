@@ -120,3 +120,23 @@ Tu proyecto Angular **ya tiene `provideHttpClient()`** en `app.config.ts`. Solo 
 - Los 11 CRUD administrativos son una base académica; no se deben exponer públicamente. Antes de producción faltan login real, autorización por rol y dueño del recurso, validación de mayor detalle, límites de solicitudes, pruebas integradas y auditorías.
 - Las funciones críticas `fn_preparar_detalle`, `fn_recalcular_pedido`, `fn_validar_pago` y las reservas sin traslape siguen ejecutándose dentro de PostgreSQL.
 - No se incluye cifrado de archivos: las capturas enseñan una búsqueda sobre ese tema, pero no demuestra que sea parte de la rúbrica.
+
+## 6. Seguridad, roles y pruebas (actualización)
+
+Esta parte reemplaza lo que dicen las secciones anteriores sobre `API_ADMIN_KEY`. Detalle completo en `docs/SEGURIDAD_Y_ROLES.md` y `docs/PRUEBAS.md`.
+
+Variables de entorno nuevas o cambiadas:
+
+```powershell
+$env:DB_PASSWORD = 'tu-clave-local'
+$env:API_TOKEN_SECRET = 'una-llave-de-al-menos-32-caracteres-aleatorios'
+$env:API_ADMIN_KEY = 'una-llave-de-al-menos-24-caracteres'     # solo sirve para crear la primera cuenta de administrador
+$env:ALLOW_PLAINTEXT_PASSWORD = 'true'                          # solo para pruebas con curl; quitar en uso normal
+```
+
+- `/api/admin/*` se controla por rol (administrador, mesero, cajero). El rol y el estado activo se consultan en la base en cada petición.
+- `X-Admin-Key` ya no abre todo `/api/admin`: solo permite `POST /api/admin/usuarios` mientras no exista ningún administrador activo.
+- Nuevo: `/api/admin/usuarios` (CRUD), `/api/cliente/pedidos`, `/api/cliente/reservas`, `/api/auth/forgot-password`, `/api/auth/reset-password`, `GET /api/admin/comandas`, `/api/admin/turnos-caja/actual` y `/api/admin/turnos-caja/{id}/corte`.
+- Login: 401 uniforme y bloqueo con 429 tras 5 fallos en 10 minutos por correo+IP. Contraseñas de 10 a 128 caracteres.
+- El cifrado RSA de la contraseña no reemplaza a HTTPS.
+- Pruebas: `mvn test` y `python scripts\probar_api.py`.

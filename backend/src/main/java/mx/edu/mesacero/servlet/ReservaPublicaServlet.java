@@ -39,14 +39,21 @@ public final class ReservaPublicaServlet extends HttpServlet {
             String telefono = json.hasNonNull("telefonoContacto") ? json.get("telefonoContacto").asText() : null;
             if (telefono != null && telefono.length() > 25)
                 throw new Api.BadRequest(400, "Teléfono demasiado largo");
+            Long usuarioId = null;
+            if (mx.edu.mesacero.security.SesionService.traeBearer(req)) {
+                var u = mx.edu.mesacero.security.SesionService.autenticar(req);
+                if (u == null) { Api.error(res, 401, "Sesión inválida o expirada"); return; }
+                usuarioId = u.id; // la reserva queda ligada a quien la hace (aparece en "mis reservas")
+            }
             long id;
             try (Connection conn = DatabasePool.conexion();
                  PreparedStatement stmt = conn.prepareStatement(
-                        "INSERT INTO mesacero.reservas(mesa_id,nombre_contacto,telefono_contacto,personas,inicio,fin) " +
-                        "VALUES (?,?,?,?,?,?) RETURNING id")) {
+                        "INSERT INTO mesacero.reservas(mesa_id,nombre_contacto,telefono_contacto,personas,inicio,fin,usuario_id) " +
+                        "VALUES (?,?,?,?,?,?,?) RETURNING id")) {
                 stmt.setLong(1, mesa.longValue()); stmt.setString(2, nombre.asText().trim());
                 stmt.setString(3, telefono); stmt.setInt(4, personas.intValue());
                 stmt.setObject(5, desde); stmt.setObject(6, hasta);
+                stmt.setObject(7, usuarioId, java.sql.Types.BIGINT);
                 try (ResultSet rs = stmt.executeQuery()) { rs.next(); id = rs.getLong(1); }
             }
             Api.send(res, 201, Map.of("id", id, "estado", "pendiente", "mensaje", "Reserva recibida"));

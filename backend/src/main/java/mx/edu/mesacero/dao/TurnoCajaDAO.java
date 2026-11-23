@@ -95,4 +95,34 @@ public class TurnoCajaDAO implements CrudDAO<TurnoCaja> {
             return ps.executeUpdate() > 0;
         }
     }
+
+    public java.util.List<TurnoCaja> listarDeCajero(long cajeroId, int limit, int offset) throws SQLException {
+        var list = new java.util.ArrayList<TurnoCaja>();
+        try (Connection conn = DatabasePool.conexion();
+             PreparedStatement ps = conn.prepareStatement("SELECT * FROM mesacero.turnos_caja WHERE cajero_id = ? ORDER BY id DESC LIMIT ? OFFSET ?")) {
+            ps.setLong(1, cajeroId);
+            ps.setInt(2, limit);
+            ps.setInt(3, offset);
+            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) list.add(map(rs)); }
+        }
+        return list;
+    }
+
+    /** Id del turno abierto de ese cajero, o null. */
+    public Long turnoAbiertoDe(long cajeroId) throws SQLException {
+        try (Connection conn = DatabasePool.conexion();
+             PreparedStatement ps = conn.prepareStatement("SELECT id FROM mesacero.turnos_caja WHERE cajero_id = ? AND estado = 'abierto'")) {
+            ps.setLong(1, cajeroId);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getLong(1) : null; }
+        }
+    }
+
+    /** Fila de vw_cortes_caja (efectivo esperado, diferencia, etc.) de un turno, o null. */
+    public java.util.Map<String, Object> corte(long turnoId) throws SQLException {
+        try (Connection conn = DatabasePool.conexion();
+             PreparedStatement ps = conn.prepareStatement("SELECT * FROM mesacero.vw_cortes_caja WHERE turno_id = ?")) {
+            ps.setLong(1, turnoId);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? mx.edu.mesacero.http.Api.row(rs) : null; }
+        }
+    }
 }

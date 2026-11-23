@@ -15,6 +15,11 @@ import mx.edu.mesacero.http.Api;
 /**
  * Cifrado asimétrico RSA-OAEP (SHA-256) para proteger la contraseña en tránsito
  * desde el formulario de login/registro del frontend hacia el Servlet.
+ *
+ * LÍMITES (importante): esto NO sustituye a HTTPS. La llave pública se descarga por HTTP normal, así que
+ * quien pueda alterar el tráfico puede cambiarla; y un texto cifrado capturado se puede reenviar (replay)
+ * porque no lleva nonce ni marca de tiempo. Sirve para que la contraseña no viaje en claro en logs o
+ * proxies intermedios. La protección real en producción es TLS en Tomcat o en un proxy inverso.
  */
 public final class PayloadCrypto {
     private static final KeyPair KEY_PAIR = generateKeyPair();
@@ -22,6 +27,11 @@ public final class PayloadCrypto {
             "SHA-256", "MGF1", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT);
 
     private PayloadCrypto() {}
+
+    /** Solo para pruebas con curl: ALLOW_PLAINTEXT_PASSWORD=true. No usar en producción. */
+    public static boolean permitirTextoPlano() {
+        return "true".equalsIgnoreCase(System.getenv("ALLOW_PLAINTEXT_PASSWORD"));
+    }
 
     private static KeyPair generateKeyPair() {
         try {
@@ -59,8 +69,11 @@ public final class PayloadCrypto {
         }
         JsonNode plain = body.get("password");
         if (plain != null && plain.isTextual() && !plain.asText().isEmpty()) {
+            if (!permitirTextoPlano()) {
+                throw new Api.BadRequest(400, "Envía la contraseña cifrada en encryptedPassword");
+            }
             return plain.asText();
         }
-        throw new Api.BadRequest(400, "Indica encryptedPassword o password");
+        throw new Api.BadRequest(400, "Indica encryptedPassword" + (permitirTextoPlano() ? " o password" : ""));
     }
 }

@@ -15,7 +15,9 @@ import java.util.Map;
 
 /** Utilidades compartidas: JSON, validación de cuerpo y filas JDBC. */
 public final class Api {
-    public static final ObjectMapper JSON = new ObjectMapper();
+    public static final ObjectMapper JSON = new ObjectMapper()
+            .enable(com.fasterxml.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+            .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     public static final int MAX_BODY = 64 * 1024;
     private Api() {}
 
@@ -57,6 +59,16 @@ public final class Api {
             result.put(md.getColumnLabel(col), value);
         }
         return result;
+    }
+
+    /** Importes numeric(12,2): no negativos, máximo 2 decimales y máximo 10 dígitos enteros. */
+    public static java.math.BigDecimal dinero(java.math.BigDecimal valor, String campo) throws BadRequest {
+        if (valor == null) return null;
+        if (valor.signum() < 0) throw new BadRequest(400, campo + " no puede ser negativo");
+        java.math.BigDecimal n = valor.signum() == 0 ? java.math.BigDecimal.ZERO : valor.stripTrailingZeros();
+        if (n.scale() > 2) throw new BadRequest(400, campo + " admite máximo 2 decimales");
+        if (n.precision() - n.scale() > 10) throw new BadRequest(400, campo + " es demasiado grande");
+        return valor;
     }
 
     public static long positiveId(String raw) throws BadRequest {
