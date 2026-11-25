@@ -53,9 +53,16 @@ unset PGPASSWORD
 
 export DB_URL="jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}"
 
-echo "Iniciando servidor Java..."
+echo "Configurando puertos de Tomcat..."
 
-sed -i "s/port=\"8080\"/port=\"${PORT:-8080}\"/" \
+# Desactivar el puerto de apagado
+sed -i 's/<Server port="8005"/<Server port="-1"/' \
     /usr/local/tomcat/conf/server.xml
+
+# Configurar el puerto HTTP de Render
+sed -i "s/port=\"8080\"/port=\"${PORT:-10000}\"/" \
+    /usr/local/tomcat/conf/server.xml
+
+echo "Iniciando servidor Java en el puerto ${PORT:-10000}..."
 
 exec catalina.sh run
