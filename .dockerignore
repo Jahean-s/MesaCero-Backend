@@ -1,0 +1,13 @@
+.git
+.github
+.vscode
+.idea
+backend/target
+**/.env
+**/.env.*
+**/*.log
+**/*.backup
+docs/
+tools/
+README.md
+README_BACKEND.md
