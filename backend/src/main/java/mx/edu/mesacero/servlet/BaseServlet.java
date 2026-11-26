@@ -11,13 +11,17 @@ import mx.edu.mesacero.http.Api;
 import mx.edu.mesacero.http.SqlErrors;
 
 /**
- * Clase base para los Servlets individuales: agrega soporte PATCH y utilidades de ruta/JSON.
+ * Clase base para los Servlets individuales: agrega soporte PATCH y utilidades
+ * de ruta/JSON.
  */
 public abstract class BaseServlet extends HttpServlet {
-    @Override protected void service(HttpServletRequest req, HttpServletResponse res)
+    @Override
+    protected void service(HttpServletRequest req, HttpServletResponse res)
             throws ServletException, IOException {
         if ("PATCH".equalsIgnoreCase(req.getMethod())) {
             doPatch(req, res);
+        } else if ("PUSH".equalsIgnoreCase(req.getMethod())) {
+            doPush(req, res);
         } else {
             super.service(req, res);
         }
@@ -27,16 +31,25 @@ public abstract class BaseServlet extends HttpServlet {
         Api.error(res, HttpServletResponse.SC_METHOD_NOT_ALLOWED, "PATCH no soportado en este recurso");
     }
 
+    protected void doPush(HttpServletRequest req, HttpServletResponse res)
+        throws IOException {
+    Api.error(res, HttpServletResponse.SC_METHOD_NOT_ALLOWED,
+            "PUSH no soportado en este recurso");
+}
+
     protected Long optionalId(HttpServletRequest req) throws Api.BadRequest {
         String path = req.getPathInfo();
-        if (path == null || path.equals("/") || path.isEmpty()) return null;
-        if (!path.matches("/[0-9]+")) throw new Api.BadRequest(400, "Ruta de recurso inválida");
+        if (path == null || path.equals("/") || path.isEmpty())
+            return null;
+        if (!path.matches("/[0-9]+"))
+            throw new Api.BadRequest(400, "Ruta de recurso inválida");
         return Api.positiveId(path.substring(1));
     }
 
     protected long requiredId(HttpServletRequest req) throws Api.BadRequest {
         Long id = optionalId(req);
-        if (id == null) throw new Api.BadRequest(400, "Indica el ID en la ruta, por ejemplo /1");
+        if (id == null)
+            throw new Api.BadRequest(400, "Indica el ID en la ruta, por ejemplo /1");
         return id;
     }
 
