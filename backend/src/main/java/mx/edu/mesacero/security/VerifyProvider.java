@@ -51,6 +51,7 @@ public final class VerifyProvider {
         catch(Exception e){LOG.warning("Twilio: fallo de comunicacion: "+e.getClass().getSimpleName());throw new Api.BadRequest(503,"Servicio de verificación no disponible");}
     }
     public static String send(String to,String channel)throws Api.BadRequest{
+        if(!"sms".equals(channel))throw new Api.BadRequest(400,"La verificación solo está disponible por SMS");
         var r=call("Verifications","To="+enc(to)+"&Channel="+enc(channel),false);
         String sid=r.path("sid").asText("");
         if(!sid.matches("VE[0-9a-fA-F]{32}"))throw new Api.BadRequest(503,"No se recibió una verificación válida");

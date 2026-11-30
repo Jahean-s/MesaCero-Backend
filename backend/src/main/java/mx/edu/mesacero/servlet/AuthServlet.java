@@ -80,7 +80,7 @@ public final class AuthServlet extends HttpServlet {
                 throw new Api.BadRequest(400, "Indica correo o teléfono");
             }
             String password = PayloadCrypto.resolvePassword(body);
-            String idTrim = identificador.trim();
+            String idTrim = identificador.contains("@")?ContactValidation.email(identificador):ContactValidation.phone(identificador);
 
             try (Connection conn = DatabasePool.conexion();
                  PreparedStatement stmt = conn.prepareStatement(
@@ -139,9 +139,8 @@ public final class AuthServlet extends HttpServlet {
             try(Connection conn=DatabasePool.conexion()){
                 conn.setAutoCommit(false);
                 try{
-                    ContactProof.consume(conn,textOrNull(body,"emailSolicitud"),correo,"email","registro");
                     ContactProof.consume(conn,textOrNull(body,"smsSolicitud"),"+52"+telefono,"sms","registro");
-                    try(PreparedStatement stmt=conn.prepareStatement("INSERT INTO mesacero.usuarios(rol_id,nombre,correo,telefono,password_hash,email_verificado,telefono_verificado) VALUES ((SELECT id FROM mesacero.roles WHERE nombre='cliente'),?,?,?,?,true,true) RETURNING id")){
+                    try(PreparedStatement stmt=conn.prepareStatement("INSERT INTO mesacero.usuarios(rol_id,nombre,correo,telefono,password_hash,email_verificado,telefono_verificado) VALUES ((SELECT id FROM mesacero.roles WHERE nombre='cliente'),?,?,?,?,false,true) RETURNING id")){
                         stmt.setString(1,nombre);stmt.setString(2,correo);stmt.setString(3,telefono);stmt.setString(4,hash);
                         try(ResultSet rs=stmt.executeQuery()){rs.next();id=rs.getLong(1);}
                     }
