@@ -39,13 +39,13 @@ public final class ComandasServlet extends HttpServlet {
             JsonNode body = Api.body(req);
             JsonNode mesa = body.get("mesaId");
             JsonNode items = body.get("items");
-            if (mesa == null || !mesa.canConvertToLong() || mesa.longValue() <= 0 ||
+            if (mesa == null || !mesa.isIntegralNumber() || !mesa.canConvertToLong() || mesa.longValue() <= 0 ||
                     items == null || !items.isArray() || items.isEmpty() || items.size() > 50)
                 throw new Api.BadRequest(400, "Indica mesaId y de 1 a 50 items");
             for (JsonNode item : items) {
-                if (!item.isObject() || !item.has("productoId") || !item.path("productoId").canConvertToLong() ||
+                if (!item.isObject() || !item.has("productoId") || !item.path("productoId").isIntegralNumber() || !item.path("productoId").canConvertToLong() ||
                         item.path("productoId").longValue() <= 0 ||
-                        !item.has("cantidad") || !item.path("cantidad").canConvertToInt() ||
+                        !item.has("cantidad") || !item.path("cantidad").isIntegralNumber() || !item.path("cantidad").canConvertToInt() ||
                         item.path("cantidad").intValue() < 1 || item.path("cantidad").intValue() > 99)
                     throw new Api.BadRequest(400, "Cada item requiere productoId y cantidad entre 1 y 99");
             }

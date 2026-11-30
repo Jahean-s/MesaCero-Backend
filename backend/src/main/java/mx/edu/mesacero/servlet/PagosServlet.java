@@ -38,22 +38,28 @@ public final class PagosServlet extends HttpServlet {
             JsonNode body = Api.body(req);
             JsonNode pedido = body.get("pedidoId"), monto = body.get("monto");
             JsonNode metodo = body.get("metodo"), turno = body.get("turnoCajaId");
-            if (pedido == null || !pedido.canConvertToLong() || pedido.longValue() <= 0 ||
-                    monto == null || !monto.isNumber() || monto.decimalValue().signum() <= 0 ||
+            if (pedido == null || !pedido.isIntegralNumber() || !pedido.canConvertToLong() || pedido.longValue() <= 0 ||
+                    monto == null || !monto.isNumber() || monto.decimalValue().signum() <= 0 || monto.decimalValue().stripTrailingZeros().scale()>2 || monto.decimalValue().compareTo(new BigDecimal("9999999999.99"))>0 ||
                     metodo == null || !metodo.isTextual() || !METODOS.contains(metodo.asText()) ||
                     ("efectivo".equals(metodo.asText()) && (turno == null || !turno.canConvertToLong())))
                 throw new Api.BadRequest(400, "Requiere pedidoId, monto positivo, metodo y turnoCajaId para efectivo");
+            Long actor=(Long)req.getAttribute("auth.userId");
+            if(actor==null)throw new Api.BadRequest(401,"Inicia sesión");
+            if(turno!=null&&!turno.isNull()&&(!turno.isIntegralNumber()||!turno.canConvertToLong()||turno.longValue()<=0))throw new Api.BadRequest(400,"turnoCajaId inválido");
             try (Connection conn = DatabasePool.conexion();
                  PreparedStatement stmt = conn.prepareStatement(
-                         "INSERT INTO mesacero.pagos(pedido_id,turno_caja_id,metodo,estado,monto) " +
-                         "VALUES (?,?,?,'confirmado',?) RETURNING id,pedido_id,turno_caja_id,metodo,estado,monto,creado_en")) {
+                         "INSERT INTO mesacero.pagos(pedido_id,turno_caja_id,metodo,estado,monto,registrado_por) " +
+                         "SELECT ?,?,?,'confirmado',?,? WHERE (? IS NULL OR EXISTS(SELECT 1 FROM mesacero.turnos_caja WHERE id=? AND cajero_id=? AND estado='abierto')) RETURNING id,pedido_id,turno_caja_id,metodo,estado,monto,creado_en")) {
                 stmt.setLong(1, pedido.longValue());
                 if (turno == null || turno.isNull()) stmt.setObject(2, null);
                 else if (turno.canConvertToLong() && turno.longValue() > 0) stmt.setLong(2, turno.longValue());
                 else throw new Api.BadRequest(400, "turnoCajaId inválido");
                 stmt.setString(3, metodo.asText());
                 stmt.setBigDecimal(4, new BigDecimal(monto.asText()));
-                try (ResultSet rs = stmt.executeQuery()) { rs.next(); Api.send(res, 201, Api.row(rs)); }
+                stmt.setLong(5,actor);
+                Long turnoId=turno==null||turno.isNull()?null:turno.longValue();
+                stmt.setObject(6,turnoId,java.sql.Types.BIGINT);stmt.setObject(7,turnoId,java.sql.Types.BIGINT);stmt.setLong(8,actor);
+                try (ResultSet rs = stmt.executeQuery()) { if(!rs.next())throw new Api.BadRequest(403,"El turno debe estar abierto y pertenecer a tu cuenta");Api.send(res, 201, Api.row(rs)); }
             }
         } catch (Api.BadRequest ex) { Api.error(res, ex.status, ex.getMessage()); }
         catch (SQLException ex) { SqlErrors.handle(res, ex); }

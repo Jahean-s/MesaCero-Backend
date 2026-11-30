@@ -42,7 +42,17 @@ public final class PedidosServlet extends BaseServlet {
     @Override protected void doPut(HttpServletRequest req, HttpServletResponse res) throws IOException {
         try {
             long id = requiredId(req);
-            Pedido actualizado = dao.actualizar(id, readModel(req, Pedido.class));
+            Pedido datos=readModel(req, Pedido.class);
+            if("mesero".equals(req.getAttribute("auth.rol"))){
+                if(datos.mesa_id!=null||datos.usuario_id!=null||datos.mesero_id!=null||datos.reserva_id!=null||datos.notas!=null)throw new Api.BadRequest(403,"El mesero solo puede avanzar el estado");
+                if(datos.estado==null||!java.util.Set.of("en_preparacion","listo","entregado","completado").contains(datos.estado))throw new Api.BadRequest(400,"Estado no permitido");
+                String anterior=switch(datos.estado){case "en_preparacion"->"pendiente";case "listo"->"en_preparacion";case "entregado"->"listo";default->"entregado";};
+                try(var c=mx.edu.mesacero.config.DatabasePool.conexion();var q=c.prepareStatement("UPDATE mesacero.pedidos SET estado=? WHERE id=? AND estado=? AND (?<>'completado' OR total<=COALESCE((SELECT sum(monto) FROM mesacero.pagos WHERE pedido_id=? AND estado='confirmado'),0)) RETURNING *")){
+                    q.setString(1,datos.estado);q.setLong(2,id);q.setString(3,anterior);q.setString(4,datos.estado);q.setLong(5,id);
+                    try(var rs=q.executeQuery()){if(!rs.next())throw new Api.BadRequest(409,"Transición no permitida o saldo pendiente");Api.send(res,200,Api.row(rs));}
+                }return;
+            }
+            Pedido actualizado = dao.actualizar(id, datos);
             if (actualizado == null) Api.error(res, 404, "Pedido no encontrado");
             else Api.send(res, 200, actualizado);
         } catch (Exception ex) { handleError(res, ex); }
