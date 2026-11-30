@@ -18,6 +18,8 @@ import mx.edu.mesacero.http.SqlErrors;
 import mx.edu.mesacero.security.PasswordHasher;
 import mx.edu.mesacero.security.PayloadCrypto;
 import mx.edu.mesacero.security.TokenService;
+import mx.edu.mesacero.security.ContactProof;
+import mx.edu.mesacero.security.ContactValidation;
 
 /**
  * Autenticación y capa de encriptación:
@@ -127,39 +129,24 @@ public final class AuthServlet extends HttpServlet {
     private void handleRegister(HttpServletRequest req, HttpServletResponse res) throws IOException {
         try {
             JsonNode body = Api.body(req);
-            String nombre = textOrNull(body, "nombre");
-            String correo = textOrNull(body, "correo");
-            String telefono = textOrNull(body, "telefono");
-            if (nombre == null || nombre.trim().length() < 2 || nombre.trim().length() > 120) {
-                throw new Api.BadRequest(400, "Indica un nombre válido (2 a 120 caracteres)");
-            }
-            if ((correo == null || correo.isBlank()) && (telefono == null || telefono.isBlank())) {
-                throw new Api.BadRequest(400, "Indica al menos correo o teléfono");
-            }
-            if (correo == null || correo.isBlank()) {
-                String digits = telefono.replaceAll("[^0-9]", "");
-                correo = "tel_" + (digits.isEmpty() ? System.currentTimeMillis() : digits) + "@mesacero.local";
-            }
-            String password = PayloadCrypto.resolvePassword(body);
-            if (password.length() < 6 || password.length() > 128) {
-                throw new Api.BadRequest(400, "La contraseña debe tener entre 6 y 128 caracteres");
-            }
-            String hash = PasswordHasher.hash(password);
-
+            String nombre=ContactValidation.nombre(textOrNull(body,"nombre"));
+            String correo=ContactValidation.email(textOrNull(body,"correo"));
+            String telefono=ContactValidation.phone(textOrNull(body,"telefono"));
+            String password=PayloadCrypto.resolvePassword(body);
+            ContactValidation.password(password);
+            String hash=PasswordHasher.hash(password);
             long id;
-            try (Connection conn = DatabasePool.conexion();
-                 PreparedStatement stmt = conn.prepareStatement(
-                         "INSERT INTO mesacero.usuarios(rol_id, nombre, correo, telefono, password_hash) "
-                         + "VALUES ((SELECT id FROM mesacero.roles WHERE nombre = 'cliente'), ?, ?, ?, ?) "
-                         + "RETURNING id")) {
-                stmt.setString(1, nombre.trim());
-                stmt.setString(2, correo.trim());
-                stmt.setString(3, telefono == null ? null : telefono.trim());
-                stmt.setString(4, hash);
-                try (ResultSet rs = stmt.executeQuery()) {
-                    rs.next();
-                    id = rs.getLong(1);
-                }
+            try(Connection conn=DatabasePool.conexion()){
+                conn.setAutoCommit(false);
+                try{
+                    ContactProof.consume(conn,textOrNull(body,"emailSolicitud"),correo,"email","registro");
+                    ContactProof.consume(conn,textOrNull(body,"smsSolicitud"),"+52"+telefono,"sms","registro");
+                    try(PreparedStatement stmt=conn.prepareStatement("INSERT INTO mesacero.usuarios(rol_id,nombre,correo,telefono,password_hash,email_verificado,telefono_verificado) VALUES ((SELECT id FROM mesacero.roles WHERE nombre='cliente'),?,?,?,?,true,true) RETURNING id")){
+                        stmt.setString(1,nombre);stmt.setString(2,correo);stmt.setString(3,telefono);stmt.setString(4,hash);
+                        try(ResultSet rs=stmt.executeQuery()){rs.next();id=rs.getLong(1);}
+                    }
+                    conn.commit();
+                }catch(SQLException|Api.BadRequest e){conn.rollback();throw e;}
             }
             String rol = "cliente";
             String token = TokenService.issue(id, nombre.trim(), rol);

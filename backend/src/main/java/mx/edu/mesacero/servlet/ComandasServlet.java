@@ -18,10 +18,24 @@ import java.util.List;
 import java.util.Map;
 
 /** Alta ATÓMICA de pedido + renglones; el precio lo elige el trigger PostgreSQL. */
-@WebServlet("/api/admin/comandas")
+@WebServlet({"/api/admin/comandas","/api/cliente/pedidos"})
 public final class ComandasServlet extends HttpServlet {
+    @Override protected void doGet(HttpServletRequest req,HttpServletResponse res)throws IOException{
+        if(!req.getServletPath().startsWith("/api/cliente/")){Api.error(res,405,"Método no permitido");return;}
+        String h=req.getHeader("Authorization");var claims=h!=null&&h.startsWith("Bearer ")?mx.edu.mesacero.security.TokenService.verify(h.substring(7).trim()):null;
+        if(claims==null){Api.error(res,401,"Inicia sesión");return;}
+        if(!"cliente".equals(claims.rol())){Api.error(res,403,"Cuenta de cliente requerida");return;}
+        try(Connection c=DatabasePool.conexion();var q=c.prepareStatement("SELECT * FROM mesacero.vw_cuenta_pedidos WHERE usuario_id=? ORDER BY pedido_id DESC LIMIT 200")){
+            q.setLong(1,claims.userId());var rows=new ArrayList<Map<String,Object>>();try(var rs=q.executeQuery()){while(rs.next())rows.add(Api.row(rs));}Api.send(res,200,rows);
+        }catch(SQLException e){SqlErrors.handle(res,e);}
+    }
     @Override protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException {
         try {
+            boolean cliente=req.getServletPath().startsWith("/api/cliente/");
+            Long actor=(Long)req.getAttribute("auth.userId");
+            if(cliente){String h=req.getHeader("Authorization");var claims=h!=null&&h.startsWith("Bearer ")?mx.edu.mesacero.security.TokenService.verify(h.substring(7).trim()):null;
+                if(claims==null)throw new Api.BadRequest(401,"Inicia sesión para registrar tu pedido");
+                if(!"cliente".equals(claims.rol()))throw new Api.BadRequest(403,"Cuenta de cliente requerida");actor=claims.userId();}
             JsonNode body = Api.body(req);
             JsonNode mesa = body.get("mesaId");
             JsonNode items = body.get("items");
@@ -42,9 +56,10 @@ public final class ComandasServlet extends HttpServlet {
                 try {
                     long id;
                     try (PreparedStatement stmt = conn.prepareStatement(
-                            "INSERT INTO mesacero.pedidos(mesa_id,notas) VALUES (?,?) RETURNING id")) {
+                            "INSERT INTO mesacero.pedidos(mesa_id,notas,usuario_id,mesero_id) VALUES (?,?,?,?) RETURNING id")) {
                         stmt.setLong(1, mesa.longValue());
                         stmt.setString(2, notas);
+                        stmt.setObject(3,cliente?actor:null);stmt.setObject(4,cliente?null:actor);
                         try (ResultSet rs = stmt.executeQuery()) { rs.next(); id = rs.getLong(1); }
                     }
                     try (PreparedStatement stmt = conn.prepareStatement(

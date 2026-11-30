@@ -57,10 +57,6 @@ public final class PayloadCrypto {
         if (enc != null && enc.isTextual() && !enc.asText().isBlank()) {
             return decrypt(enc.asText().trim());
         }
-        JsonNode plain = body.get("password");
-        if (plain != null && plain.isTextual() && !plain.asText().isEmpty()) {
-            return plain.asText();
-        }
-        throw new Api.BadRequest(400, "Indica encryptedPassword o password");
+        throw new Api.BadRequest(400, "Se requiere encryptedPassword con RSA-OAEP");
     }
 }

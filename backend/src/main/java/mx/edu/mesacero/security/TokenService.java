@@ -11,6 +11,8 @@ import java.util.Map;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import mx.edu.mesacero.http.Api;
+import mx.edu.mesacero.config.DatabasePool;
+import java.sql.*;
 
 /**
  * Tokens de sesión firmados con HMAC-SHA256 (sin estado).
@@ -28,9 +30,7 @@ public final class TokenService {
         if (env != null && env.length() >= 32) {
             return env.getBytes(StandardCharsets.UTF_8);
         }
-        byte[] random = new byte[32];
-        new SecureRandom().nextBytes(random);
-        return random;
+        throw new IllegalStateException("Configura API_TOKEN_SECRET de al menos 32 caracteres");
     }
 
     public static String issue(long userId, String nombre, String rol) {
@@ -41,6 +41,7 @@ public final class TokenService {
                     "sub", userId,
                     "nombre", nombre,
                     "rol", rol,
+                    "ver", version(userId,rol),
                     "exp", exp));
             String payload = B64_URL.encodeToString(payloadJson.getBytes(StandardCharsets.UTF_8));
             String signingInput = header + "." + payload;
@@ -70,12 +71,18 @@ public final class TokenService {
             String nombre = node.path("nombre").asText("");
             String rol = node.path("rol").asText("");
             if (userId <= 0 || rol.isBlank()) return null;
+            if(node.path("ver").asInt(-1)!=version(userId,rol))return null;
             return new Claims(userId, nombre, rol, exp);
         } catch (Exception ex) {
             return null;
         }
     }
 
+    private static int version(long id,String rol)throws SQLException{
+        try(Connection c=DatabasePool.conexion();var q=c.prepareStatement("SELECT u.version_sesion FROM mesacero.usuarios u JOIN mesacero.roles r ON r.id=u.rol_id WHERE u.id=? AND u.activo AND r.nombre=?")){
+            q.setLong(1,id);q.setString(2,rol);try(var rs=q.executeQuery()){if(!rs.next())throw new SQLException("Sesión inválida");return rs.getInt(1);}
+        }
+    }
     private static byte[] hmacSha256(String data) throws GeneralSecurityException {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(SECRET, "HmacSHA256"));

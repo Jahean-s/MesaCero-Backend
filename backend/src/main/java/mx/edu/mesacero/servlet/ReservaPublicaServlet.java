@@ -39,14 +39,19 @@ public final class ReservaPublicaServlet extends HttpServlet {
             String telefono = json.hasNonNull("telefonoContacto") ? json.get("telefonoContacto").asText() : null;
             if (telefono != null && telefono.length() > 25)
                 throw new Api.BadRequest(400, "Teléfono demasiado largo");
+            String h=req.getHeader("Authorization");
+            var claims=h!=null&&h.startsWith("Bearer ")?mx.edu.mesacero.security.TokenService.verify(h.substring(7).trim()):null;
+            if(h!=null&&claims==null)throw new Api.BadRequest(401,"Sesión inválida");
+            if(claims!=null&&!"cliente".equals(claims.rol()))throw new Api.BadRequest(403,"Cuenta de cliente requerida");
+            telefono=mx.edu.mesacero.security.ContactValidation.phone(telefono);
             long id;
             try (Connection conn = DatabasePool.conexion();
                  PreparedStatement stmt = conn.prepareStatement(
-                        "INSERT INTO mesacero.reservas(mesa_id,nombre_contacto,telefono_contacto,personas,inicio,fin) " +
-                        "VALUES (?,?,?,?,?,?) RETURNING id")) {
+                        "INSERT INTO mesacero.reservas(mesa_id,nombre_contacto,telefono_contacto,personas,inicio,fin,usuario_id) " +
+                        "VALUES (?,?,?,?,?,?,?) RETURNING id")) {
                 stmt.setLong(1, mesa.longValue()); stmt.setString(2, nombre.asText().trim());
                 stmt.setString(3, telefono); stmt.setInt(4, personas.intValue());
-                stmt.setObject(5, desde); stmt.setObject(6, hasta);
+                stmt.setObject(5, desde); stmt.setObject(6, hasta);stmt.setObject(7,claims==null?null:claims.userId());
                 try (ResultSet rs = stmt.executeQuery()) { rs.next(); id = rs.getLong(1); }
             }
             Api.send(res, 201, Map.of("id", id, "estado", "pendiente", "mensaje", "Reserva recibida"));

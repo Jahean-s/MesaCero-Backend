@@ -38,7 +38,7 @@ if [ "$TABLAS" = "0" ]; then
 
     echo "Base de datos inicializada correctamente."
 
-elif [ "$TABLAS" = "16" ]; then
+elif [ "$TABLAS" = "16" ] || [ "$TABLAS" = "17" ]; then
 
     echo "La base de datos ya contiene las 16 tablas."
 
@@ -48,6 +48,8 @@ else
     exit 1
 
 fi
+
+psql_db --single-transaction -f /app/database/06_verificacion.sql
 
 unset PGPASSWORD
 
