@@ -10,3 +10,6 @@ CREATE TABLE IF NOT EXISTS mesacero.verificaciones (
 );
 CREATE INDEX IF NOT EXISTS idx_verificaciones_destino_fecha ON mesacero.verificaciones(destino,creado_en);
 CREATE INDEX IF NOT EXISTS idx_verificaciones_fecha ON mesacero.verificaciones(creado_en);
+
+-- El correo es contacto opcional: la identidad y recuperación se verifican por SMS.
+ALTER TABLE mesacero.usuarios ALTER COLUMN correo DROP NOT NULL;

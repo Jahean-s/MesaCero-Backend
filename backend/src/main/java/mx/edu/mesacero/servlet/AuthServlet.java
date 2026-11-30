@@ -130,7 +130,8 @@ public final class AuthServlet extends HttpServlet {
         try {
             JsonNode body = Api.body(req);
             String nombre=ContactValidation.nombre(textOrNull(body,"nombre"));
-            String correo=ContactValidation.email(textOrNull(body,"correo"));
+            String correoEntrada=textOrNull(body,"correo");
+            String correo=correoEntrada==null||correoEntrada.isBlank()?null:ContactValidation.email(correoEntrada);
             String telefono=ContactValidation.phone(textOrNull(body,"telefono"));
             String password=PayloadCrypto.resolvePassword(body);
             ContactValidation.password(password);
@@ -152,7 +153,7 @@ public final class AuthServlet extends HttpServlet {
             Map<String, Object> user = new LinkedHashMap<>();
             user.put("id", id);
             user.put("nombre", nombre.trim());
-            user.put("correo", correo.trim());
+            user.put("correo", correo);
             user.put("telefono", telefono == null ? null : telefono.trim());
             user.put("rol", rol);
             Api.send(res, 201, Map.of("token", token, "usuario", user));
